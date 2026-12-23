@@ -62,7 +62,7 @@ def recruitment(body:Circular):
     checks=[]
     if cg: checks.append(body.cgpa>=float(cg.group(1)))
     if no_backlog: checks.append(body.backlogs==0)
-    v=TfidfVectorizer().fit_transform([t,body.skills or "none"])
+    v=TfidfVectorizer(analyzer="char",ngram_range=(1,3)).fit_transform([t,body.skills or "none"])
     return {"classification":model.predict([t])[0],"required_skills":needed,"missing_skills":[k for k in needed if k not in owned],"similarity":round(float(cosine_similarity(v[0],v[1])[0,0]),3),"minimum_cgpa":float(cg.group(1)) if cg else None,"eligibility":"meets extracted criteria" if checks and all(checks) else "does not meet extracted criteria" if checks else "manual review required","validation_accuracy":score,"validation_samples":len(xv),"note":"Tiny synthetic training set; keyword and TF-IDF baseline, not a hiring decision. Other eligibility criteria require manual review."}
 @app.get("/api/analytics")
 def analytics():
