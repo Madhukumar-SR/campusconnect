@@ -22,3 +22,49 @@ def health(): return {"status":"ok"}
 def placements(): return ROWS
 @app.get("/")
 def index(): return FileResponse(Path(__file__).with_name("index.html"))
+
+from pydantic import BaseModel, Field
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+import pandas as pd
+import re
+examples={
+"Data Analytics":["SQL Python dashboards","Excel Power BI reporting","Tableau data visualization","pandas statistics analysis","SQL business intelligence","data cleaning metrics"],
+"Software Engineering":["Java Spring backend","JavaScript React frontend","Python API development","C++ algorithms programming","REST software testing","full stack web developer"],
+"Cloud and DevOps":["AWS Docker deployment","Kubernetes cloud infrastructure","Linux CI CD pipelines","Terraform AWS automation","cloud monitoring containers","DevOps network operations"],
+"Electronics":["embedded C microcontroller","VLSI RTL Verilog","PCB circuit design","IoT sensors firmware","signal processing electronics","FPGA digital design"]}
+X=[s for a in examples.values() for s in a]
+Y=[k for k,a in examples.items() for s in a]
+xt,xv,yt,yv=train_test_split(X,Y,test_size=8,random_state=42,stratify=Y)
+model=make_pipeline(TfidfVectorizer(ngram_range=(1,2)),LogisticRegression(max_iter=500))
+model.fit(xt,yt)
+score=accuracy_score(yv,model.predict(xv))
+model.fit(X,Y)
+class Circular(BaseModel):
+    text:str=Field(min_length=1,max_length=20000)
+    skills:str=Field(default="",max_length=4000)
+    cgpa:float=Field(default=0,ge=0,le=10)
+    backlogs:int=Field(default=0,ge=0,le=100)
+@app.post("/api/recruitment")
+def recruitment(body:Circular):
+    t=body.text
+    vocab=["Python","SQL","Excel","Power BI","Java","JavaScript","AWS","Communication","C++","Tableau","React","Docker","Linux","Verilog","FPGA","Pandas","Kubernetes","Git","Embedded C"]
+    def extract(s):
+        return [k for k in vocab if re.search(r"(?<![\w+])"+re.escape(k)+r"(?![\w+])",s,re.I)]
+    needed=extract(t)
+    owned=extract(body.skills)
+    cg=re.search(r"(?:minimum\s+)?CGPA\s*[:>= ]+\s*(\d+(?:\.\d+)?)",t,re.I)
+    no_backlog=bool(re.search(r"no (?:active )?backlogs|zero backlogs",t,re.I))
+    checks=[]
+    if cg: checks.append(body.cgpa>=float(cg.group(1)))
+    if no_backlog: checks.append(body.backlogs==0)
+    v=TfidfVectorizer().fit_transform([t,body.skills or "none"])
+    return {"classification":model.predict([t])[0],"required_skills":needed,"missing_skills":[k for k in needed if k not in owned],"similarity":round(float(cosine_similarity(v[0],v[1])[0,0]),3),"minimum_cgpa":float(cg.group(1)) if cg else None,"eligibility":"meets extracted criteria" if checks and all(checks) else "does not meet extracted criteria" if checks else "manual review required","validation_accuracy":score,"validation_samples":len(xv),"note":"Tiny synthetic training set; keyword and TF-IDF baseline, not a hiring decision. Other eligibility criteria require manual review."}
+@app.get("/api/analytics")
+def analytics():
+    d=pd.DataFrame(ROWS)
+    return {"yearly":d.groupby("year").placed.agg(["count","sum","mean"]).reset_index().to_dict("records"),"salary_summary":d.loc[d.placed==1,"salary"].describe().to_dict()}
