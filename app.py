@@ -68,3 +68,7 @@ def recruitment(body:Circular):
 def analytics():
     d=pd.DataFrame(ROWS)
     return {"yearly":d.groupby("year").placed.agg(["count","sum","mean"]).reset_index().to_dict("records"),"salary_summary":d.loc[d.placed==1,"salary"].describe().to_dict()}
+
+@app.get("/api/data-quality")
+def data_quality():
+    return {"records":len(ROWS),"missing_values":sum(v is None for r in ROWS for v in r.values()),"invalid_salary":sum(r["salary"]<0 for r in ROWS),"source":"synthetic demo"}
