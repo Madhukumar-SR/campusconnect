@@ -72,3 +72,10 @@ def analytics():
 @app.get("/api/data-quality")
 def data_quality():
     return {"records":len(ROWS),"missing_values":sum(v is None for r in ROWS for v in r.values()),"invalid_salary":sum(r["salary"]<0 for r in ROWS),"source":"synthetic demo"}
+
+@app.get("/api/department-report")
+def department_report():
+    with sqlite3.connect(":memory:") as db:
+        pd.DataFrame(ROWS).to_sql("placements",db,index=False)
+        result=pd.read_sql_query("""WITH stats AS (SELECT department,COUNT(*) AS students,SUM(placed) AS placed,AVG(CASE WHEN placed=1 THEN salary END) AS avg_salary FROM placements GROUP BY department) SELECT *,ROUND(100.0*placed/students,2) AS placement_rate,RANK() OVER (ORDER BY 1.0*placed/students DESC) AS placement_rank FROM stats""",db)
+    return {"source":"synthetic demo","departments":result.to_dict("records")}
