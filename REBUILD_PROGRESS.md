@@ -1,0 +1,3 @@
+# CampusConnect — 29 December 2026
+
+Commit `56088096211eb5820024cf650835c42318933ed5`. Career-first board with five status lanes, browser-local follow-up dates, reminders and CSV export; retained placement analytics and eligibility API. Existing local storage key preserved. JavaScript syntax and due-date filter test passed. Browser interaction, mobile, backend and deployment verification outstanding. Reference comparisons still outstanding: Handshake, Symplicity, JobTeaser, Superset, Teal and Huntr. No paid resources or server configuration changes.
